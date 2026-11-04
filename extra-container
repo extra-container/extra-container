@@ -357,7 +357,7 @@ makeSSHKey() {
 
 makeTmpDir() {
     if [[ ! $tmpDir ]]; then
-        tmpDir=$(mktemp -d /tmp/extra-container.XXX)
+        tmpDir=$(mktemp --tmpdir -d extra-container.XXX)
     fi
 }
 

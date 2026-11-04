@@ -391,6 +391,7 @@ extra-container create <container-config-file>
       extra-container create mycontainers.nix --nixpkgs-path \
         'fetchTarball https://nixos.org/channels/nixos-unstable/nixexprs.tar.xz'
 
+      # create a container using a remote worker as a nix builder
       extra-container create mycontainers.nix --start --build-args --builders 'ssh://worker - - 8'
 
 echo <container-config> | extra-container create
