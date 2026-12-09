@@ -22,7 +22,7 @@ services.wgnet.enable = true;
 
 Customize settings in `wgnet-settings.nix`, or override individual `services.wgnet.*` options on the host (namespace, veth addresses, tunnel address, config file path). If you override the namespace or `localAddress` on the host, change `wgnet-settings.nix` and the justfile's `_address` to match.
 
-Create `/etc/extra-container/vpn/wg.conf` on the host, owned by root with mode `0600`. Keep this file outside the repository and the Nix store since it contains a private vpn access key. It is read at service startup using `wg setconf`, and is inaccessible from inside the container.
+Create `/etc/extra-container/vpn/wg.conf` on the host, owned by root with mode `0600`. Keep this file outside the repository and the Nix store: it contains the VPN private key, and the store is world-readable. It is read at service startup using `wg setconf`, and is inaccessible from inside the container.
 
 ```ini
 [Interface]
@@ -35,7 +35,7 @@ AllowedIPs = 0.0.0.0/0
 Endpoint = 100.101.102.104:51820
 ```
 
-Replace both sample keys and the endpoint IP address and port with your VPN provider's values. In `wgnet-settings.nix`, set `wireguardAddress` to the tunnel address, and `nameservers` to the DNS servers supplied by your vpn provider. If the wg.conf file was downloaded from your provider and contains `Addresses`, `DNS`, or `PostUp`, remove or comment out these lines since they are configured by the module and container. The example supports IPv4; IPv6 is disabled inside the container. The host needs outbound UDP access to the endpoint.
+Replace both sample keys and the endpoint IP address and port with your VPN provider's values. In `wgnet-settings.nix`, set `wireguardAddress` to the tunnel address, and `nameservers` to the DNS servers supplied by your vpn provider. If your provider's `wg.conf` contains `Address`, `DNS`, or `PostUp` lines, remove them: the module and container set these. The example supports IPv4; IPv6 is disabled inside the container. The host needs outbound UDP access to the endpoint.
 
 After `nixos-rebuild switch`, the service `wgnet-vpn.service` should be running, and `/run/netns/nsVpn` shows the namespace exists.
 
@@ -64,7 +64,7 @@ ip route
 curl --connect-timeout 10 https://ifconfig.me
 ```
 
-The default route should use `wg0`, and the external address should be the VPN exit address (The same curl command on the host should display a different address!).
+The default route should use `wg0`, and the external address should be the VPN exit address. The same `curl` command on the host shows a different address.
 
 On the host, inspect the handshake with:
 

@@ -50,6 +50,12 @@ class ReadmeTests(unittest.TestCase):
         start, end = readme.code_block(text, "Example", "bash")
         self.assertEqual(text[start:end], "echo hello\n")
 
+    def test_example_omits_only_leading_shebang(self):
+        self.assertEqual(
+            readme.readme_example("#!/usr/bin/env bash\n\necho hi\n"), "echo hi\n"
+        )
+        self.assertEqual(readme.readme_example("echo hi\n#!x\n"), "echo hi\n#!x\n")
+
     def test_missing_block_does_not_take_next_section(self):
         with self.assertRaises(ValueError):
             readme.code_block(
@@ -77,6 +83,14 @@ class ReadmeTests(unittest.TestCase):
 
     def test_checked_in_example_matches_readme(self):
         subprocess.run([sys.executable, str(HERE / "readme.py"), "check-example"], check=True)
+
+    def test_checked_in_usage_matches_help(self):
+        subprocess.run([sys.executable, str(HERE / "readme.py"), "check-usage"], check=True)
+
+    def test_usage_text_omits_header(self):
+        self.assertEqual(readme.usage_text("Usage:\n\nfoo\n  bar\n\n"), "foo\n  bar\n")
+        with self.assertRaises(ValueError):
+            readme.usage_text("no header\n")
 
     def test_example_config_matches_prebuilt_container(self):
         example = (HERE.parent / "examples/readme/example.sh").read_text()

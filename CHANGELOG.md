@@ -1,3 +1,44 @@
+# 1.1.0 (unreleased)
+
+- **SECURITY**: releases 0.5 through 1.0.1 could authorize another local user's public key for root SSH login to a container.
+  - Affected: containers with `extra.enableSSH = true` that were built without `extra-container --ssh`, e.g. from a flake with `--impure`, or created without `--ssh` from a config that sets the option. Containers created with `--ssh` were not affected: `--ssh` runs as root and replaces `/tmp/extra-container-ssh` unless it is a root-owned directory with mode 700.
+  - Cause: these builds read the authorized key from the fixed path `/tmp/extra-container-ssh/key.pub` without checking its owner. Any local user could create that path first, e.g. after a reboot.
+  - Impact: that user could log in to the container as root over SSH. Unless the container sets `privateUsers`, root in the container is not isolated from the host (see [Security](./README.md#security)). Separately, a local user could make `--ssh` fail by recreating the directory while extra-container replaced it.
+  - Fix: the two SSH changes below.
+  - If you can't upgrade: build containers that use SSH only with `extra-container --ssh`.
+  - To check a running container: `sudo nixos-container run <name> -- cat /etc/ssh/authorized_keys.d/root`. If it lists a key you don't recognize, destroy the container and recreate it with 1.1.0.
+
+- **BREAKING**: the SSH key for `--ssh` moved out of `/tmp`.
+  - Before: `/tmp/extra-container-ssh`.
+  - After: `$XDG_RUNTIME_DIR/extra-container/ssh` if `$XDG_RUNTIME_DIR` is owned by root, else `/run/extra-container/ssh`. Both are owned by root with mode 700.
+  - To migrate: the next `--ssh` run generates a new key, and the old directory can be deleted. Scripts that use the key outside `cssh` must read it from the new location.
+
+- **BREAKING**: `extra.enableSSH = true` fails evaluation unless a public key is provided.
+  - Before: the container authorized `/tmp/extra-container-ssh/key.pub`, whether or not `--ssh` had created it.
+  - After: the container authorizes the public key file named by the environment variable `extraContainerSSHPubKey`, which `extra-container --ssh` sets.
+  - To build a container with SSH outside `extra-container --ssh`: set `extraContainerSSHPubKey` to the path of a public key the evaluating user can read, and evaluate with `--impure`.
+
+- **BREAKING**: the flake's `nixpkgs` input is pinned to `nixos-26.11`.
+  - Before: the input followed `nixos-unstable`.
+  - After: `nixos-26.11` is the default nixpkgs for `lib.buildContainers` and `lib.evalContainers`, and builds the flake's `extra-container` package.
+  - To use your own nixpkgs: set `inputs.extra-container.inputs.nixpkgs.follows = "nixpkgs"`, or pass the `nixpkgs` argument to `lib.buildContainers`.
+
+- Enhancements
+  - lots of documentation cleanup (*.md, comments, and examples) to improve accuracy and clarity
+  - `--ssh` warns about containers that don't authorize its key and that `cssh` therefore can't reach, e.g. containers built from a flake or store path, or with `extra.enableSSH = false`.
+  - examples/agent: new variable `CONTAINER_PROJECT_ROOT` sets where the projects are mounted inside the container (default: `/home/user/project`). The flake checks that `PROJECT_ROOT` and `CONTAINER_PROJECT_ROOT` are absolute paths.
+  - The README Security section describes `--ssh`.
+  - The flake no longer depends on `flake-utils`. `lib.eachSupportedSystem` is unchanged. If your flake sets `inputs.extra-container.inputs.flake-utils.follows`, remove that line: nix warns about an override for an input that doesn't exist.
+
+- Fixes
+  - Container errors from extra options (e.g. `extra.enableSSH requires privateNetwork`) no longer end with a stray `'`.
+  - `nix run .#vm` keeps its disk image in a fresh `mktemp -d` directory instead of `/tmp/extra-container-vm-img`.
+  - `examples/readme/example.sh` has a shebang again; the README shows the example without it.
+
+- Tests
+  - `just testUtilities` checks that the README Usage section matches `extra-container --help` (new command `util/readme.py check-usage`).
+  - The compatibility checks (`just matrix`, weekly CI) include `nixos-26.11`.
+
 # 1.0.1
 
 - fix example script (remove shebang)

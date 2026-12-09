@@ -6,9 +6,8 @@
 }:
 
 let
-  # A minimal module set for evaluating container configs.
-  # This significantly reduces extra-container evaluation overhead (total eval time - container eval time)
-  # Compatible with nixpkgs >= 16.09
+  # A minimal module set for evaluating the container host system. It avoids most of the
+  # evaluation time of a full NixOS module set; the containers' own configs are evaluated in full.
   baseModules = [
     (nixosPath + "/modules/misc/assertions.nix")
     (nixosPath + "/modules/misc/nixpkgs.nix")
@@ -20,12 +19,7 @@ let
     dummyOptions
   ];
 
-  nixosContainerModule =
-    let
-      new = nixosPath + "/modules/virtualisation/nixos-containers.nix";
-      old = nixosPath + "/modules/virtualisation/containers.nix"; # For nixpkgs < 20.09)
-    in
-    if builtins.pathExists new then new else old;
+  nixosContainerModule = nixosPath + "/modules/virtualisation/nixos-containers.nix";
 
   dummyOptions =
     {
@@ -53,14 +47,13 @@ let
         networking.extraHosts = dummy;
         networking.proxy.envVars = optionValue { };
         nix.package = optionValue pkgs.nix;
-        nix.enable = optionValue true; # added 2026-09-09
-        nix.daemon.enable = optionValue true; # host nix daemon socket mount. added 2026-09-09
+        # When both are true, nixos-containers.nix bind-mounts the host nix daemon socket
+        nix.enable = optionValue true;
+        nix.daemon.enable = optionValue true;
 
-        # `security` and `services.logrotate` were previously declared as
-        # leaf dummies. Newer nixpkgs `systemd.nix` writes to
-        # `security.pam.services` and `services.logrotate.settings`, which
-        # requires those paths to be submodule prefixes — so declare the
-        # specific child options instead. (See issue #40.)
+        # systemd.nix defines `security.pam.services` and `services.logrotate.settings`,
+        # so these child options are declared instead of leaf dummies for `security`
+        # and `services.logrotate`. (See issue #40.)
         security.polkit.enable = optionValue false;
         security.pam.services = optionValue { };
         services = {
@@ -69,8 +62,7 @@ let
           udev = dummy;
           rsyslogd.enable = optionValue false;
           syslog-ng.enable = optionValue false;
-          # systemd.nix's `sshd-vsock@` unit (added for systemd-vmspawn)
-          # references config.services.openssh.{enable,package}.
+          # Read by the `sshd-vsock@` unit in systemd.nix
           openssh = {
             enable = optionValue false;
             package = optionValue pkgs.openssh;
@@ -83,16 +75,14 @@ let
         system.path = optionValue "";
         system.requiredKernelConfig = dummy;
         system.stateVersion = optionValue (if legacyInstallDirs then "21.11" else "22.05");
-        # `system.etc.overlay.enable` is declared by newer nixpkgs's etc.nix
-        # (already in baseModules), so it does not need a dummy here.
-        # Default to `pkgs.systemd` rather than `pkgs.nixos-init` so this
-        # remains valid against older nixpkgs that predate the nixos-init
-        # split. The body that reads it is gated on `system.etc.overlay`.
+        # Read by systemd.nix for an /etc entry of the host system, which extra-container
+        # doesn't install. `pkgs.systemd` is a placeholder that also exists in nixpkgs
+        # versions without `pkgs.nixos-init`.
         system.nixos-init.package = optionValue pkgs.systemd;
         systemd.oomd = dummy;
         systemd.user.generators = optionValue { };
         time.timeZone = optionValue null;
-        # Read by the `warnings` of nixos-containers.nix (checked since 0.17)
+        # Read by the `warnings` of nixos-containers.nix
         virtualisation.containers.enable = optionValue false;
         ids.gids.keys = dummy;
         ids.uids.systemd-coredump = dummy;
@@ -130,7 +120,7 @@ let
 
   containerAssert =
     cond: name: msg: value:
-    if cond then value else throw "container '${name}': ${msg}'";
+    if cond then value else throw "container '${name}': ${msg}";
 
   assertNonNull = var: containerAssert (var != null);
 
@@ -159,9 +149,9 @@ let
       # The overlay is mounted by the container, not by nspawn on the host: with
       # `privateUsers`, only mounts inside the container's user namespace give the
       # upper layer the container's UIDs.
-      # Mounts inherited from nspawn are locked, so container root can't unmount the
-      # mask of the host daemon socket, but it can unmount this overlay. That only
-      # exposes the read-only host store.
+      # Container root can unmount this overlay, which only exposes the read-only host
+      # store. With `privateUsers`, it can't unmount the mask of the host daemon socket:
+      # mounts inherited from nspawn are locked in the container's user namespace.
       mountOverlay = pkgs.writeShellScript "extra-container-mount-overlay-store" ''
         set -euo pipefail
         export PATH=${
@@ -349,8 +339,10 @@ let
                       type = types.bool;
                       default = builtins.getEnv ("extraContainerSSH") == "1";
                       description = ''
-                        Enable SSH access with an automatically generated key.
-                        This enables the 'cssh' command in extra-container shell.
+                        Enable sshd in the container and authorize root login with the public
+                        key file named by the environment variable `extraContainerSSHPubKey`.
+                        `extra-container --ssh` enables this option and sets the variable to
+                        its generated key, which the 'cssh' command in extra-container shell uses.
 
                         Requires privateNetwork == true.
                       '';
@@ -499,7 +491,7 @@ let
                           networking.firewall.extraCommands = mkIf (config.extra.firewallAllowHost && config.privateNetwork) (
                             assertNonNull config.hostAddress name
                               ''
-                                option extra.exposeLocalhost requires hostAddress to be non-null.
+                                option extra.firewallAllowHost requires hostAddress to be non-null.
                               ''
                               ''
                                 iptables -w -A nixos-fw -s ${config.hostAddress} -j ACCEPT
@@ -513,9 +505,16 @@ let
                           services.openssh.enable = containerAssert config.privateNetwork name ''
                             option extra.enableSSH requires privateNetwork to be enabled.
                           '' true;
-                          users.users.root.openssh.authorizedKeys.keyFiles = [
-                            /tmp/extra-container-ssh/key.pub
-                          ];
+                          # Set by `extra-container --ssh`
+                          users.users.root.openssh.authorizedKeys.keyFiles =
+                            let
+                              pubKey = builtins.getEnv "extraContainerSSHPubKey";
+                            in
+                            containerAssert (pubKey != "") name ''
+                              option extra.enableSSH requires a public key. Build the container with
+                              `extra-container --ssh`, or set the environment variable extraContainerSSHPubKey
+                              to the path of a public key and evaluate with `--impure`.
+                            '' [ pubKey ];
                         })
                       ]
                     );

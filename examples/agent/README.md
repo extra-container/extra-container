@@ -1,8 +1,8 @@
 # Using extra-container for sandboxed development
 
-This flake creates a NixOS extra-container with a handful of development tools, and selected read/write project folder mounts. You can customize network, firewall, and disk mounts to manage access of the processes inside.
+This flake creates a NixOS extra-container with a handful of development tools and selected read/write project folders mounted from the host. Its network, firewall, and mounts determine what the processes inside can reach.
 
-Think of the container as lightweight and ephemeral: easy to destroy, reconfigure, and restart. A user inside the container (by default, "user") has a unique home directory, limited tools, and a list of project folders to mount from the linux host.
+The container is cheap to destroy, reconfigure, and restart. The user inside it (by default, "user") has its own home directory, limited tools, and the mounted project folders.
 
 ## Start and connect
 
@@ -12,7 +12,7 @@ The host needs Linux with systemd, Nix with flakes, and the extra-container host
 boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
 ```
 
-Edit `projects` in `flake.nix` to select the list of writable folders beneath `PROJECT_ROOT` (default: `$HOME/project`). The listed folders must exist. The example initially mounts `$HOME/project/extra-container` at `/home/user/project/extra-container`. The guest user has UID 1000 and group `users` (GID 100); adjust these to match the ownership of your host projects. These mounts are writable, so agent edits change the host files too. The rest of the host home directory is not mounted.
+Edit `projects` in `flake.nix` to select the list of writable folders beneath `PROJECT_ROOT` (default: `$HOME/project`). The listed folders must exist. The example initially mounts `$HOME/project/extra-container` at `/home/user/project/extra-container`; set `CONTAINER_PROJECT_ROOT` to mount the folders elsewhere in the container. The guest user has UID 1000 and group `users` (GID 100); adjust these to match the ownership of your host projects. These mounts are writable, so agent edits change the host files too. The rest of the host home directory is not mounted.
 
 ```bash
 cd examples/agent
@@ -24,13 +24,13 @@ just stop
 just destroy
 ```
 
-Set `PROJECT_ROOT=/absolute/path/to/projects` before running `just` to use a different project root. The recipes generate a dedicated SSH key under `${XDG_STATE_HOME:-$HOME/.local/state}/extra-container-agent`, outside the flake source. Only its public key is passed into the Nix configuration. SSH host keys are remembered there; `just destroy` removes the old container's known-host entry. `--impure` is used only to read the project root and public key from the environment.
+Set `PROJECT_ROOT=/absolute/path/to/projects` before running `just` to use a different project root. The recipes generate a dedicated SSH key under `${XDG_STATE_HOME:-$HOME/.local/state}/extra-container-agent`, outside the flake source. Only its public key is passed into the Nix configuration. SSH host keys are remembered there; `just destroy` removes the old container's known-host entry. `--impure` is used only to read the project roots and public key from the environment.
 
 The container's home persists across stops and updates, and is removed by `just destroy`. Log into `codex` and `claude` inside the container. Install project-specific toolchains by extending `environment.systemPackages`. See the Security section of the main README.
 
 The flake uses the Numtide binary cache used by the agent packages. Nix may ask whether to accept these cache settings on first use.
 
-As configured, **sudo is not installed** and "user" is not in the sudoers group. To get a root shell in the container, run `sudo machinectl shell agent` from the host. Once flake.nix and imports are properly configured, root in the container is very rarely needed.
+As configured, "user" has no sudo rights in the container. To get a root shell in it, run `sudo machinectl shell agent` from the host.
 
 ## Options
 
@@ -53,7 +53,7 @@ To retain the user's .config, .claude, etc. across destroy & restart, `mkdir -p 
 
 **veth pair per container**
 
-The flake uses a veth pair per container, which has an advantage that no host network change is required before starting your first extra-container. `extra.addressPrefix = "10.251.0"` creates a point-to-point veth connection with host address `10.251.0.1` and container address `10.251.0.2`. `extra.enableWAN = true` adds masquerading for outbound traffic. Host IPv4 forwarding must be enabled. Choose a different prefix for each additional container, avoiding your LAN and VPN subnets.
+The flake uses a veth pair per container, which needs no host network change beyond IPv4 forwarding. `extra.addressPrefix = "10.251.0"` creates a point-to-point veth connection with host address `10.251.0.1` and container address `10.251.0.2`. `extra.enableWAN = true` adds masquerading for outbound traffic. Choose a different prefix for each additional container, avoiding your LAN and VPN subnets.
 
 The host can SSH directly to `10.251.0.2`. Other machines cannot initiate connections without host routes or port forwarding. The container can make outbound connections, including to networks reachable through the host.
 

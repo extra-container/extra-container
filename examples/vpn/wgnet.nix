@@ -88,7 +88,8 @@ in
         ip link set ${hostInterface} up
         ip -n ${ns} link set eth-lan up
 
-        # Born in the host namespace: encrypted UDP uses the host's routes.
+        # Created in the host namespace, where its encrypted UDP socket stays
+        # and uses the host's routes.
         ip link add wg-vpn type wireguard
         ip link set wg-vpn netns ${ns}
         ip -n ${ns} link set wg-vpn name wg0
@@ -117,7 +118,7 @@ in
         ip -n ${ns} route add default dev wg0
       '';
       preStop = ''
-        # Stop the namespace user before removing its interfaces.
+        # Stop the container before removing the namespace it runs in.
         ${pkgs.systemd}/bin/systemctl stop container@vpn.service || true
       '';
       postStop = ''

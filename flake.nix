@@ -2,20 +2,27 @@
   description = "Run declarative NixOS containers without full system rebuilds";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  inputs.flake-utils.url = "github:numtide/flake-utils";
 
   outputs =
     {
       self,
       nixpkgs,
-      flake-utils,
     }@inputs:
     let
       supportedSystems = [
         "x86_64-linux"
         "aarch64-linux"
       ];
-      eachSupportedSystem = flake-utils.lib.eachSystem supportedSystems;
+      eachSupportedSystem =
+        # This function avoids the flake-utils dependency. It could be simpler with
+        # nixpkgs.lib.genAttrs, but that would cause a breaking change for anyone
+        # that depend on lib.eachSuppotedSystem, which is used in docs and examples.
+        f:
+        builtins.foldl' (
+          outputs: system:
+          outputs
+          // builtins.mapAttrs (name: value: (outputs.${name} or { }) // { ${system} = value; }) (f system)
+        ) { } supportedSystems;
       pkg = pkgs: pkgs.callPackage ./. { pkgSrc = ./.; };
     in
     {
@@ -144,11 +151,10 @@
                   ];
                   environment.etc."readme-example/example.sh".source = readmeExample;
                   environment.etc."readme-example/shims.sh".source = ./util/readme-shims.sh;
-                  # Like systems without ext filesystems and with systemd in stage 1, the
-                  # system has no e2fsprogs (chattr), see issue #4
+                  # Remove e2fsprogs (chattr), which systems with systemd in stage 1 and no
+                  # ext filesystems lack (issue #4)
                   system.fsPackages = lib.mkForce [ ];
-                  # memorySize = 1024 needed for evaluating the container system
-                  # memorySize = 1200 needed to avoid error during boot:
+                  # Evaluating the container system needs 1024. Below 1200, boot fails with
                   #   'agetty[817]: failed to open credentials directory'
                   virtualisation.memorySize = 1200;
                   nix.nixPath = [ "nixpkgs=${nixpkgs}" ];
@@ -274,14 +280,7 @@
             (import "${nixpkgs}/nixos" {
               inherit system;
               configuration =
-                {
-                  config,
-                  pkgs,
-                  lib,
-                  modulesPath,
-                  ...
-                }:
-                with lib;
+                { config, modulesPath, ... }:
                 {
                   imports = [
                     self.nixosModules.default
@@ -312,9 +311,9 @@
 
           runVM = pkgs.writers.writeBash "run-vm" ''
             set -euo pipefail
-            export NIX_DISK_IMAGE=/tmp/extra-container-vm-img
-            rm -f $NIX_DISK_IMAGE
-            trap "rm -f $NIX_DISK_IMAGE" EXIT
+            tmpDir=$(mktemp -d)
+            trap 'rm -rf "$tmpDir"' EXIT
+            export NIX_DISK_IMAGE=$tmpDir/vm.img
 
             export QEMU_OPTS="-smp $(nproc) -m 2000"
             ${packages.vm}/bin/run-*-vm
@@ -322,8 +321,9 @@
 
           debugTest = pkgs.writers.writeBash "run-debug-test" ''
             set -euo pipefail
-            export TMPDIR=$(mktemp -d)
-            trap "rm -rf $TMPDIR" EXIT
+            TMPDIR=$(mktemp -d)
+            export TMPDIR
+            trap 'rm -rf "$TMPDIR"' EXIT
 
             export QEMU_OPTS="-smp $(nproc) -m 2000"
             ${packages.test.driver}/bin/nixos-test-driver <(

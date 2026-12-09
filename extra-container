@@ -41,9 +41,9 @@ showHelp() {
     echo "      Restart running containers that have changed"
     echo
     echo "    --ssh"
-    echo "      Generate SSH keys in /tmp and enable container SSH access."
-    echo "      The key files remain after exit and are reused on subsequent runs"
-    echo "      until /tmp is cleared (e.g. on reboot)."
+    echo "      Enable container SSH access with a generated key."
+    echo "      The key is stored in \$XDG_RUNTIME_DIR/extra-container/ssh, or in"
+    echo "      /run/extra-container/ssh, and is reused until reboot."
     echo "      Unlocks the function 'cssh' in 'extra-container shell'."
     echo "      Requires container option 'privateNetwork = true'."
     echo
@@ -56,6 +56,7 @@ showHelp() {
     echo "      extra-container create mycontainers.nix --nixpkgs-path \\"
     echo "        'fetchTarball https://nixos.org/channels/nixos-unstable/nixexprs.tar.xz'"
     echo
+    echo "      # create a container using a remote worker as a nix builder"
     echo "      extra-container create mycontainers.nix --start --build-args --builders 'ssh://worker - - 8'"
     echo
     echo "echo <container-config> | extra-container create"
@@ -74,7 +75,7 @@ showHelp() {
     echo
     echo "    Examples:"
     echo "      Create from nixos system derivation"
-    echo "      extra-container create /nix/store/9h..27-nixos-system-foo-18.03"
+    echo "      extra-container create /nix/store/..-nixos-system-foo-26.05"
     echo
     echo "      Create from nixos etc derivation"
     echo "      extra-container create /nix/store/32..9j-etc"
@@ -340,19 +341,55 @@ makeGCRootsPath() {
     echo /nix/var/nix/gcroots/auto/extra-container-"$1"
 }
 
-# The key is reused between extra-container sessions
-makeSSHKey() {
-    local keyDir=/tmp/extra-container-ssh
-    sshKey=$keyDir/key
-    if [[ ! (-d $keyDir && $(stat -c '%a%U' $keyDir) == 700root &&
-                 -f $sshKey && -f $sshKey.pub) ]]; then
-        if [[ -e $keyDir ]]; then
-            rm -rf $keyDir
-        fi
-        mkdir -m 700 $keyDir
-        ssh-keygen -t ed25519 -P '' -C none -f $sshKey > /dev/null
+# Print extra-container's private runtime dir, creating it if needed.
+# Uses $XDG_RUNTIME_DIR if it's owned by the current user (root), else /run.
+mkRuntimeDir() {
+    local base=/run
+    if [[ ${XDG_RUNTIME_DIR-} && -d $XDG_RUNTIME_DIR && -O $XDG_RUNTIME_DIR ]]; then
+        base=$XDG_RUNTIME_DIR
     fi
-    chmod 600 $sshKey
+    local dir=$base/extra-container
+    if [[ ! -d $dir ]]; then
+        mkdir -m 700 "$dir"
+    fi
+    if [[ $(stat -c '%a%U' "$dir") != 700root ]]; then
+        errEcho "Error: $dir must be a directory owned by root with mode 700"
+        exit 1
+    fi
+    echo "$dir"
+}
+
+# The key is reused between extra-container sessions until reboot
+makeSSHKey() {
+    local keyDir
+    keyDir=$(mkRuntimeDir)/ssh
+    sshKey=$keyDir/key
+    if [[ ! (-d "$keyDir" && $(stat -c '%a%U' "$keyDir") == 700root &&
+                 -f "$sshKey" && -f "$sshKey".pub) ]]; then
+        if [[ -e "$keyDir" ]]; then
+            rm -rf "$keyDir"
+        fi
+        mkdir -m 700 "$keyDir"
+        ssh-keygen -t ed25519 -P '' -C none -f "$sshKey" > /dev/null
+    fi
+    chmod 600 "$sshKey"
+}
+
+# Warn about containers that don't authorize the `--ssh` key, e.g. containers that
+# were built from a flake or store path, or with `extra.enableSSH = false`
+warnUnauthorizedSSHKey() {
+    local pubKey container confFile systemPath
+    pubKey=$(<"$sshKey.pub")
+    for container in "${allContainers[@]}"; do
+        confFile=$nixosSystemEtc/$configDirectoryName/$container.conf
+        # A missing conf file is reported when installing the container
+        [[ -e $confFile ]] || continue
+        systemPath=$(grep -ohP "(?<=^SYSTEM_PATH=).*" "$confFile") || systemPath=
+        if ! grep -qxF "$pubKey" "$systemPath/etc/ssh/authorized_keys.d/root" 2>/dev/null; then
+            errEcho "Warning: container '$container' doesn't authorize the '--ssh' key, so 'cssh' can't connect to it."
+            errEcho "Only containers built by extra-container with '--ssh' get the key."
+        fi
+    done
 }
 
 makeTmpDir() {
@@ -476,6 +513,7 @@ getContainersFromDefinition() {
     fi
     # This env var is read by ./eval-config.nix while building
     export extraContainerSSH=$ssh
+    export extraContainerSSHPubKey=${sshKey:+$sshKey.pub}
 
     getInstallDirs
 
@@ -681,6 +719,9 @@ fi
 # Commands 'create', 'shell'
 #------------------------------------------------------------------------------
 getContainersFromDefinition "$@"
+if [[ $ssh ]]; then
+    warnUnauthorizedSSHKey
+fi
 
 ## Shell related setup
 

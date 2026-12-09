@@ -7,8 +7,8 @@ with an optional pre-release suffix (`1.0.0-pre.1`).
 
 - Patch releases (`1.0.0`->`1.0.1`) only contain non-breaking fixes.
 - Breaking changes bump at least the minor version (`1.0.x` -> `1.1.0`). A change of a default option value is a breaking change.
-- Adding a new nix option with a default value that doesn't change behavior is a non-breaking change, and may be included in a patch, minor, or major bump (our disscretion).
-- Bug fixes may or may not be back-ported (our discretion). Follow the repo to get notified of updates.
+- A new nix option whose default doesn't change behavior is non-breaking and may ship in any release.
+- Bug fixes are back-ported at our discretion. Follow the repo to get notified of updates.
 
 ## Branches and tags
 
@@ -33,9 +33,9 @@ Install instructions in README.md use the latest release branch.
 
 ## Supported release branches
 
-Development is against `nixos-unstable`. On a weekly basis, CI tests `main` with the most recent nixos release (e.g., 26.05) and current nixos-unstable.
+`main` pins the most recent NixOS release as the flake's `nixpkgs` input, and CI tests every push against that pin. Every week, CI also evaluates `main` against each branch in `branches` in the [justfile](./justfile), and runs the VM test against the two newest releases and `nixos-unstable`.
 
-Release branches will usually use the most recent nixos release.
+Release branches use the NixOS release that `main` pinned when they were created. Moving `main` to a new NixOS release changes the default nixpkgs for flake users, so it is listed in the CHANGELOG and released in a new minor or major version.
 
 ## Signatures
 

@@ -1,10 +1,9 @@
 # Security Policy
 
-extra-container helps create and manage dynamic systemd-nspawn containers
-on NixOS. It leverages systemd namespaces to isolate network, file system,
-uids, and processes. If you think you've found a bug or vulnerability, we
-want to know! Please follow the guidance below for reporting. We will
-investigate all credible reported issues.
+extra-container creates and manages systemd-nspawn containers on NixOS, which
+use namespaces to isolate network, file system, UIDs, and processes. If you
+think you've found a vulnerability, we want to know, and we investigate all
+credible reports.
 
 ## Please report privately
 
@@ -12,18 +11,15 @@ investigate all credible reported issues.
 vulnerability, and do not create a public repo with a reproducible test case.**
 Public disclosure before a fix is available puts every user at risk.
 
-Report privately using **GitHub private vulnerability reporting**
+Use GitHub private vulnerability reporting: go to the repository's **Security**
+tab → **Report a vulnerability**. This opens an advisory that only you and the
+maintainers can see.
 
-- Go to the repository's **Security** tab → **Report a vulnerability**.
-  This opens a private advisory only you and the maintainers can see.
-
-You can help by making the report clear, and, ideally, including a reproducible
-test case demonstrating the vulnerability. If you are able, check if the
-issue reproduces on a standard NixOS container (requires nixos-rebuild switch),
-to determine if the issue is specific to extra-container or may be an upstream
-issue. If the report looks like it's AI generated, or is too long, verbose,
-or unclear, we may not take it seriously. If we can't reproduce it, it will
-take longer to investigate, and that's not in either of our interests.
+A clear report with a reproducible test case gets investigated fastest. If you
+can, check whether the issue also reproduces on a standard NixOS container
+(requires `nixos-rebuild switch`), which tells us whether it is specific to
+extra-container or an upstream issue. We may not take a report seriously if it
+looks AI-generated or is long, verbose, or unclear.
 
 Please include:
 
@@ -31,9 +27,9 @@ Please include:
 - the NixOS version or commit
 - OS platform and version
 - a description of the issue and its impact
-- reproduction steps, a proof of concept, or
-  ideally: link to a flake.nix with a specific container definition
-- whether you were able to reproduce on a nixos container
+- reproduction steps or a proof of concept, ideally a link to a `flake.nix` with
+  the container definition
+- whether it reproduces on a standard NixOS container
 - any suggested remediation
 - your contact information
 
@@ -43,7 +39,6 @@ Please include:
 
 There is **no bug bounty** and no formal SLA. That said:
 
-- We are grateful for feedback and getting a heads-up for security bugs.
 - We aim to acknowledge a credible report within **3 business days**.
 - We will keep you updated as we investigate and fix.
 - We practice coordinated disclosure: we will agree on a disclosure timeline

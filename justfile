@@ -1,7 +1,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # nixpkgs branches checked by `just matrix` and the weekly CI job
-branches := "nixos-26.05 nixos-25.11 nixos-unstable"
+branches := "nixos-26.11 nixos-26.05 nixos-25.11 nixos-unstable"
 
 _default:
     just --list
@@ -87,6 +87,9 @@ matrix:
         exit 1
     fi
     echo "All branches passed: {{ branches }}"
+
+# run all CI tests, including full compatibility matrix, on current arch
+ci: (matrix) (vmTestWith "nixos-26.11") (testUtilities)
 
 # Expand a bare branch name or rev to a nixpkgs flake ref; pass full refs through unchanged
 _ref nixpkgs:

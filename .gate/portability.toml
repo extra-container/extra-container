@@ -1,0 +1,6 @@
+# Machine-local paths that are intentionally present in the source.
+
+[[allowed]]
+src = "examples/agent/flake.nix"
+path = "/home/$"
+reason = "home dir of the user the flake defines inside the container, not a host path"

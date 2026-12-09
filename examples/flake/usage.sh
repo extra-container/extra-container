@@ -10,8 +10,8 @@ nix run . -- create --start
 # You can use the same command to update the (running) container,
 # after changing the container configuration.
 #
-# The arguments after `--` are passed to the `extra-container` binary in PATH,
-# while the flake is used for the container definitions.
+# The arguments after `--` are passed to `extra-container` from the flake's
+# extra-container input, not to the one in PATH.
 
 # Use `nixos-container` to control the running container
 sudo nixos-container run demo -- hostname
@@ -36,10 +36,11 @@ nix run . -- --run bash -c 'curl --http0.9 $ip:50'
 
 #―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――
 # Usage via `nix build`
-# 1. Build container
-nix build . --out-link /tmp/container
-# 2. Run container
-extra-container shell /tmp/container
+# Build the containers and pass the store path to extra-container.
+# No result symlink is needed: extra-container adds GC roots for the
+# containers it installs.
+container=$(nix build . --no-link --print-out-paths)
+extra-container shell "$container"
 
 #―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――
 # Inspect container configs

@@ -2,13 +2,13 @@
 
 NixOS containers that can be fully managed without system rebuilds.
 
-Standard NixOS declarative containers require a full system module evaluation, which can be prohibitively slow for systems with many containers or for iterative development or experimentation on a running system.
+Standard NixOS declarative containers require a full system module evaluation, which is slow on systems with many containers and when iterating on a running system.
 
-extra-container retains the benefits of NixOS containers: declarative syntax, package/file/uid/network isolation, resource management, a read-only nix store shared with the host, and fast startup times comparable to docker or qemu vms; but unlike standard NixOS containers, they can be created, stopped, and rebuilt, without a nixos-rebuild.
+extra-container keeps the benefits of NixOS containers: declarative syntax, package/file/uid/network isolation, resource management, a read-only nix store shared with the host, and fast startup. Unlike standard NixOS containers, its containers can be created, stopped, and rebuilt without a `nixos-rebuild`.
 
-- [Simple flake example](./examples/flake) a simple flake example.
+- [Flake example](./examples/flake): build containers from a flake.
 - [Agent development sandbox](./examples/agent): control access granted to agents or other partially-trusted code.
-- [WireGuard VPN container](./examples/vpn): split-tunnel networking: everything in the container routes over the vpn, while the host retains its original routes.
+- [WireGuard VPN container](./examples/vpn): split-tunnel networking. Everything in the container routes over the VPN, while the host keeps its own routes.
 
 > This repo is the successor to [erikarvstedt's](https://github.com/erikarvstedt/extra-container) original and [stevelr's](https://github.com/stevelr/extra-container) fork. `erikarvstedt` created extra-container in 2018, and maintained it through 0.14 in Dec 2025. `stevelr` created a fork in May 2026 and moved it here in Oct 2026. The 0.16 tagged release has the same bits as the 0.16 tag in [stevelr's repo](https://github.com/stevelr/extra-container).
 
@@ -125,7 +125,7 @@ extra-container shell -E "$src" --ssh
 
 `extra-container` automatically runs itself via `sudo` when called as a non-root user.
 
-An example shell session
+An example shell session:
 
 ```
 ...
@@ -223,17 +223,15 @@ extra-container create -E '{ imports = [ <pwd/myfile.nix> ]; ... }'
 
 ### Nix inside containers
 
-By default, (since extra-container 1.0.0) nix commands that build or download (`nix build`,
-`nix run`, `nix develop`, `nix-shell`) don't work inside a container: the host nix daemon
-socket is masked for security (see [Security](#security)). Nix in the container can be
-enabled in one of two ways:
+Since extra-container 1.0.0, nix commands that build or download (`nix build`, `nix run`,
+`nix develop`, `nix-shell`) don't work inside a container by default: the host nix daemon
+socket is masked (see [Security](#security)). Either of two options enables them:
 
 - `extra.overlayStore.enable = true` (recommended): run a nix daemon inside the container
   with a private, writable store layered over the host's store. The host is never modified.
-  The default `nix.settings.allowed-users = [ "*" ]` lets any user access the available daemon
-  for nix operations such as build. Adding a user to `nix.settings.trusted-users` grants
-  privileges effectively equivalent to root inside the container.
-  See [trusted-users](https://nix.dev/manual/nix/latest/command-ref/conf-file#conf-trusted-users)
+  With the default `nix.settings.allowed-users = [ "*" ]`, any container user can use this
+  daemon. A user in `nix.settings.trusted-users` is effectively root inside the container (see
+  [trusted-users](https://nix.dev/manual/nix/latest/command-ref/conf-file#conf-trusted-users)).
 
 - `extra.hostNixDaemon = true`: the pre-1.0 behavior. Processes in the container talk to the
   host nix daemon, with the same privileges as the host user of the same UID. Only use this
@@ -254,9 +252,6 @@ together with the host GC roots described below. For ephemeral containers, it is
 the container stops.
 
 #### Consequences of enabling the overlay store
-
-Read these before enabling the option for a container, and especially before enabling it
-for all containers.
 
 - **Experimental nix features are enabled in the container.** The container's `nix.conf`
   enables `local-overlay-store` and `read-only-local-store`. The container's `nix.package`
@@ -300,8 +295,8 @@ for all containers.
   to two levels: if the host's `/nix/store` is itself an overlay on top of another overlay, the
   container's mount fails.
 - **Root in the container can unmount the overlay.** This only exposes the read-only host
-  store, which the container has anyway; it can't be used to reach the host daemon, whose
-  socket is masked by a mount that the container can't undo.
+  store, which the container has anyway. With `privateUsers`, root can't remove the mask
+  of the host daemon socket; without it, root is not isolated from the host and can.
 
 Use `extra.overlayStore.gcRoots.enable = false` for short-lived containers that are destroyed
 before the host runs garbage collection.
@@ -314,29 +309,32 @@ before running untrusted code in a container.
 - **Host nix daemon**: Since extra-container 1.0.0, `extra.hostNixDaemon` defaults to false,
   blocking the host daemon socket from container processes. With `extra.hostNixDaemon = true`,
   processes in the container can use the host nix daemon (`nix build`, `nix develop`, ...)
-  and *modify the host store* through the host daemon.
+  and through it modify the host store.
   The daemon identifies clients by host UID, so a container user whose UID belongs to a
   host user in `nix.settings.trusted-users` (e.g. `@wheel`) is a trusted nix user, which
   is equivalent to root on the host. Set `privateUsers = "pick"` to isolate the container UID
   namespace from host UIDs.
-- **Nix inside containers**: `extra.overlayStore.enable = true` runs a nix daemon in the
-  container with a private store layered over the host store, so builds work without the
-  host daemon and without modifying the host store. Builds run without the nix sandbox,
-  which doesn't work in nspawn containers. See [Nix inside containers](#nix-inside-containers)
-  for the consequences.
-  To deny daemon access to all untrusted users, set `nix.settings.allowed-users = []` inside
-  the container configuration. Trusted users can always connect.
+- **Nix inside containers**: with `extra.overlayStore.enable = true`, builds run in the
+  container without the nix sandbox, which doesn't work in nspawn containers (see
+  [Nix inside containers](#nix-inside-containers)). To deny the container's daemon to
+  untrusted users, set `nix.settings.allowed-users = []` in the container config. Trusted
+  users can always connect.
 - **UIDs are shared with the host** unless the container sets `privateUsers`. Container
   UID 1000 is host UID 1000 for file access through bind mounts and for the nix daemon.
 - **Root in a container is not isolated from the host** unless the container sets
   `privateUsers`. Don't give container root to untrusted code.
 - **Network**: without `privateNetwork` (or `extra.addressPrefix`), the container shares
   the host's network, including services listening on the host's localhost.
+- **SSH**: `--ssh` enables `sshd` in the container (option `extra.enableSSH`) and authorizes
+  root login with a key that extra-container generates on the host. The private key is kept
+  in a root-only directory (`$XDG_RUNTIME_DIR/extra-container/ssh`, or
+  `/run/extra-container/ssh`), is deleted no later than reboot, and is shared by all
+  containers created with `--ssh` until then. `sshd` accepts connections from anything that
+  can reach the container's address. `cssh` doesn't verify the container's host key, which
+  changes whenever the container is recreated.
 - **Host files**: any file or directory mounted in the container with `bindMounts` is
-  accessible within the container. The host's `/nix/store` is also accessible. With
-  `extra.hostNixDaemon = true`, container users can modify the host store through the host
-  daemon. Any secrets in the host nix store are readable in the container, even if the files
-  aren't referenced by the container's closure.
+  accessible within the container. So is the host's whole `/nix/store`: secrets in it are
+  readable in the container even if the container's closure doesn't reference them.
 
 To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
@@ -376,9 +374,9 @@ extra-container create <container-config-file>
       Restart running containers that have changed
 
     --ssh
-      Generate SSH keys in /tmp and enable container SSH access.
-      The key files remain after exit and are reused on subsequent runs
-      until /tmp is cleared (e.g. on reboot).
+      Enable container SSH access with a generated key.
+      The key is stored in $XDG_RUNTIME_DIR/extra-container/ssh, or in
+      /run/extra-container/ssh, and is reused until reboot.
       Unlocks the function 'cssh' in 'extra-container shell'.
       Requires container option 'privateNetwork = true'.
 
@@ -490,7 +488,8 @@ Run `nix develop` in the project root directory to start a development shell.\
 Within the shell, you can run extra-container from the [local source](./extra-container) via command `extra-container`.
 
 When changing the `Usage` documentation in `extra-container`, run `just doc` to copy
-these changes to `README.md`.
+these changes to `README.md`. `just testUtilities` fails if the README's Usage section
+differs from `extra-container --help`.
 
 The introductory example lives in [examples/readme/example.sh](./examples/readme/example.sh).
 Its heredoc must match [container.nix](./examples/readme/container.nix), which the VM
