@@ -1,4 +1,4 @@
-# 1.1.0 (unreleased)
+# 1.1.0
 
 - **SECURITY**: releases 0.5 through 1.0.1 could authorize another local user's public key for root SSH login to a container.
   - Affected: containers with `extra.enableSSH = true` that were built without `extra-container --ssh`, e.g. from a flake with `--impure`, or created without `--ssh` from a config that sets the option. Containers created with `--ssh` were not affected: `--ssh` runs as root and replaces `/tmp/extra-container-ssh` unless it is a root-owned directory with mode 700.
