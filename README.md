@@ -75,9 +75,9 @@ extra-container shell -E "$cfg" --run c hostname # => hello
 To install the `extra-container` binary, either
 
 - Add this repository as a flake input, optionally pinning the release branch:
-  `inputs.extra-container.url = "github:extra-container/extra-container/release-1.0";`
+  `inputs.extra-container.url = "github:extra-container/extra-container/release-1.1";`
   and add `extra-container.nixosModules.default` to `imports`.
-  If you pin the release branch with the suffix `/release-1.0`, follow this repo to get
+  If you pin the release branch with the suffix `/release-1.1`, follow this repo to get
   notified about new releases.
 
 or

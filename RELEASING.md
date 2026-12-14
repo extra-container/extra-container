@@ -21,10 +21,10 @@ with an optional pre-release suffix (`1.0.0-pre.1`).
 Flake inputs:
 
 ```nix
-# Follow release-1.0 branch and get non-breaking patches with `nix flake update`
-inputs.extra-container.url = "github:extra-container/extra-container/release-1.0";
+# Follow release-1.1 branch and get non-breaking patches with `nix flake update`
+inputs.extra-container.url = "github:extra-container/extra-container/release-1.1";
 # Pin exact release
-inputs.extra-container.url = "github:extra-container/extra-container/v1.0.1";
+inputs.extra-container.url = "github:extra-container/extra-container/v1.1.0";
 # YOLO/Development, may break
 inputs.extra-container.url = "github:extra-container/extra-container";
 ```
@@ -62,6 +62,7 @@ git config tag.gpgSign true
 1. Update `CHANGELOG.md`: rename the top section to the version, and describe every breaking change (before, after, and how to restore the old behavior).
 1. Set `version` in `default.nix`.
 1. Update the README install instructions to use `release-x.y`.
+1. Update pin instructions and examples in RELEASING.md (lines 24-29)
 1. Commit on `main`, create the release branch, and pin `flake.lock` to the targeted
    NixOS release (change the `nixpkgs` input URL in `flake.nix` first if needed):
    ```bash
