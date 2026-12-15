@@ -59,7 +59,7 @@ git config tag.gpgSign true
 ### New minor or major version (`x.y.0`)
 
 1. On `main`: make sure CI passes, including the VM test (`nix flake check`).
-1. Update `CHANGELOG.md`: rename the top section to the version, and describe every breaking change (before, after, and how to restore the old behavior).
+1. Update `CHANGELOG.md`: rename the top section to the version, remove "(Unreleased)", and describe every breaking change (before, after, and how to restore the old behavior).
 1. Set `version` in `default.nix`.
 1. Update the README install instructions to use `release-x.y`.
 1. Update pin instructions and examples in RELEASING.md (lines 24-29)

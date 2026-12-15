@@ -20,6 +20,9 @@ on:
       - justfile
       - .github/workflows/compat.yml
 
+permissions:
+  contents: read
+
 jobs:
   evaluate:
     name: evaluate (${{ matrix.nixpkgs }})
