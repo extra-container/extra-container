@@ -42,11 +42,10 @@ if grep -qx demo <<< "$containers"; then
     exit 1
 fi
 # Issue #4: destroy left the container dir behind
-for dir in /var/lib/nixos-containers/demo /var/lib/containers/demo; do
-    if [[ -e $dir ]]; then
-        echo "Example failed to remove $dir." >&2
-        exit 1
-    fi
-done
+dir=/var/lib/nixos-containers/demo
+if [[ -e $dir ]]; then
+    echo "Example failed to remove $dir." >&2
+    exit 1
+fi
 trap - EXIT
 echo "README example passed."

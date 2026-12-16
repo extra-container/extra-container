@@ -472,8 +472,7 @@ Now link the container files from the etc derivation to the main system, like so
 
 ```
 nixos-system/etc/systemd/system/container@CONTAINER.service -> /etc/systemd-mutable/system
-nixos-system/etc/containers/CONTAINER.conf -> /etc/nixos-containers (system.stateVersion ≥ 22.05)
-                                           -> /etc/containers       (system.stateVersion < 22.05)
+nixos-system/etc/nixos-containers/CONTAINER.conf -> /etc/nixos-containers
 ```
 
 Finally, add gcroots pointing to the linked files.

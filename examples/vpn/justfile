@@ -32,3 +32,6 @@ destroy:
     extra-container destroy vpn
     sudo systemctl stop wgnet-vpn.service
     @if test -f "{{ _state }}/known_hosts"; then ssh-keygen -R "{{ _address }}" -f "{{ _state }}/known_hosts"; fi
+
+check-flake:
+    CONTAINER_SSH_KEY="/dev/null" nix flake check --impure

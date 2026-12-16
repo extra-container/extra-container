@@ -24,7 +24,7 @@ Flake inputs:
 # Follow release-1.1 branch and get non-breaking patches with `nix flake update`
 inputs.extra-container.url = "github:extra-container/extra-container/release-1.1";
 # Pin exact release
-inputs.extra-container.url = "github:extra-container/extra-container/v1.1.0";
+inputs.extra-container.url = "github:extra-container/extra-container/v1.1.1";
 # YOLO/Development, may break
 inputs.extra-container.url = "github:extra-container/extra-container";
 ```
@@ -58,6 +58,7 @@ git config tag.gpgSign true
 
 ### New minor or major version (`x.y.0`)
 
+1. update flakes `just update-flakes`
 1. On `main`: make sure CI passes, including the VM test (`nix flake check`).
 1. Update `CHANGELOG.md`: rename the top section to the version, remove "(Unreleased)", and describe every breaking change (before, after, and how to restore the old behavior).
 1. Set `version` in `default.nix`.
@@ -83,6 +84,7 @@ git config tag.gpgSign true
 
 ### Patch release (`x.y.z`)
 
+1. update flakes `just update-flakes`
 1. Fix on `main` first, if the fix applies there, then cherry-pick to `release-x.y`.
 1. On `release-x.y`: update `CHANGELOG.md` and `version` in `default.nix`, check CI,
    then commit, tag, verify, and push:

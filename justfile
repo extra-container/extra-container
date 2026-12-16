@@ -6,7 +6,7 @@ branches := "nixos-26.11 nixos-26.05 nixos-25.11 nixos-unstable"
 _default:
     just --list
 
-test: testUtilities runTests checkFlake
+test: testUtilities runTests check-flakes
 
 testUtilities:
     python3 -B util/test_utilities.py
@@ -22,8 +22,25 @@ runTestsOverlay:
 # Main test suite with both nix access variants
 runTestsAll: runTests runTestsOverlay
 
-checkFlake:
+# run flake checks
+check-flake:
     nix flake check
+
+# run flake checks in this dir and examples
+check-flakes:
+    #!/usr/bin/env bash
+    for has_flake in . examples/agent examples/flake examples/vpn; do
+      printf "\n-- Checking flake in %s --\n" "$has_flake" 
+      just -f $has_flake/justfile check-flake
+    done
+
+# update all flake inputs, including for examples
+update-flakes:
+    #!/usr/bin/env bash
+    for has_flake in . examples/agent examples/flake examples/vpn; do
+      printf "\n-- Updating flake in %s --\n" "$has_flake" 
+      (cd $has_flake && nix flake update)
+    done
 
 doc:
     nix run .#updateReadme
@@ -89,7 +106,7 @@ matrix:
     echo "All branches passed: {{ branches }}"
 
 # run all CI tests, including full compatibility matrix, on current arch
-ci: (matrix) (vmTestWith "nixos-26.11") (testUtilities)
+ci: check-flakes matrix (vmTestWith "nixos-26.11") testUtilities
 
 # Expand a bare branch name or rev to a nixpkgs flake ref; pass full refs through unchanged
 _ref nixpkgs:

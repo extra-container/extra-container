@@ -10,10 +10,6 @@
         # The system of the container host
         inherit system;
 
-        # Only set this if the `system.stateVersion` of your container
-        # host is < 22.05
-        # legacyInstallDirs = true;
-
         # Optional: Set nixpkgs.
         # If unset, the nixpkgs input of extra-container flake is used
         nixpkgs = inputs.nixpkgs;
@@ -31,6 +27,7 @@
             config =
               { pkgs, ... }:
               {
+                system.stateVersion = "26.11";
                 systemd.services.hello = {
                   wantedBy = [ "multi-user.target" ];
                   script = ''

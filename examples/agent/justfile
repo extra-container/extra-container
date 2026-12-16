@@ -31,3 +31,7 @@ stop:
 destroy:
     extra-container destroy agent
     @if test -f "{{ _state }}/known_hosts"; then ssh-keygen -R "{{ _address }}" -f "{{ _state }}/known_hosts"; fi
+
+check-flake:
+    PROJECT_ROOT="{{ _project_root }}" CONTAINER_SSH_KEY="/dev/null" \
+      nix flake check --impure

@@ -1,7 +1,6 @@
 {
   nixosPath,
   systemConfig,
-  legacyInstallDirs,
   system ? builtins.currentSystem,
 }:
 
@@ -15,11 +14,9 @@ let
     (nixosPath + "/modules/system/activation/top-level.nix")
     (nixosPath + "/modules/system/etc/etc.nix")
     (nixosPath + "/modules/system/boot/systemd.nix")
-    nixosContainerModule
+    (nixosPath + "/modules/virtualisation/nixos-containers.nix")
     dummyOptions
   ];
-
-  nixosContainerModule = nixosPath + "/modules/virtualisation/nixos-containers.nix";
 
   dummyOptions =
     {
@@ -74,7 +71,9 @@ let
         system.nssModules = dummy;
         system.path = optionValue "";
         system.requiredKernelConfig = dummy;
-        system.stateVersion = optionValue (if legacyInstallDirs then "21.11" else "22.05");
+        # The state version of this stub host system, not of the containers.
+        # nixos-containers.nix reads it to choose the install dir.
+        system.stateVersion = optionValue lib.trivial.release;
         # Read by systemd.nix for an /etc entry of the host system, which extra-container
         # doesn't install. `pkgs.systemd` is a placeholder that also exists in nixpkgs
         # versions without `pkgs.nixos-init`.
@@ -497,7 +496,8 @@ let
                                 iptables -w -A nixos-fw -s ${config.hostAddress} -j ACCEPT
                               ''
                           );
-                          # Silence system state warning
+                          # Defaults to the release of the nixpkgs that builds the container.
+                          # Containers with persistent state should set this option.
                           system.stateVersion = lib.mkDefault moduleArgs.config.system.nixos.release;
                         }
                         (mkIf config.extra.overlayStore.enable (overlayStoreModule config moduleArgs))

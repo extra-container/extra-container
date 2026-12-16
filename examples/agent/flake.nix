@@ -77,7 +77,7 @@
                 }) projects
               );
               config = { config, pkgs, ... }: {
-                system.stateVersion = "26.05";
+                system.stateVersion = "26.11";
                 networking.hostName = "agent";
                 networking.nameservers = [
                   "1.1.1.1"

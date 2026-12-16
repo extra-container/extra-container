@@ -16,7 +16,7 @@
       eachSupportedSystem =
         # This function avoids the flake-utils dependency. It could be simpler with
         # nixpkgs.lib.genAttrs, but that would cause a breaking change for anyone
-        # that depend on lib.eachSuppotedSystem, which is used in docs and examples.
+        # that depend on lib.eachSupportedSystem, which is used in docs and examples.
         f:
         builtins.foldl' (
           outputs: system:
@@ -42,6 +42,7 @@
             system,
             config,
             nixpkgs ? inputs.nixpkgs,
+            # Deprecated, see `evalContainers`
             legacyInstallDirs ? false,
             addRunner ? true,
           }:
@@ -80,13 +81,14 @@
             system,
             config,
             nixpkgs ? inputs.nixpkgs,
+            # Deprecated. Only accepted so that callers that pass `false` keep working.
             legacyInstallDirs ? false,
           }:
+          assert nixpkgs.lib.assertMsg (!legacyInstallDirs) ''
+            extra-container: `legacyInstallDirs = true` is no longer supported. Container hosts need NixOS 22.05 or later.
+          '';
           import ./eval-config.nix {
-            inherit
-              system
-              legacyInstallDirs
-              ;
+            inherit system;
             nixosPath = nixpkgs + "/nixos";
             systemConfig = config;
           };
@@ -166,7 +168,6 @@
                         systemConfig:
                         (import ./eval-config.nix {
                           nixosPath = "${nixpkgs}/nixos";
-                          legacyInstallDirs = false;
                           inherit system systemConfig;
                         }).config.system.build.etc;
                     in
@@ -300,7 +301,6 @@
                     let
                       basicContainer = import ./eval-config.nix {
                         nixosPath = "${nixpkgs}/nixos";
-                        legacyInstallDirs = false;
                         inherit system;
                         systemConfig = { };
                       };

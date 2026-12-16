@@ -1,3 +1,10 @@
+# (Unreleased)
+
+- extend `just check-flake` to check all example flakes
+
+- dropped support for container hosts with NixOS < 22.05 (install dir `/etc/containers`).
+  - The argument `legacyInstallDirs` of `lib.buildContainers` and `lib.evalContainers` is deprecated. `false` is still accepted and has no effect, `true` fails evaluation.
+
 # 1.1.0
 
 - **SECURITY**: releases 0.5 through 1.0.1 could authorize another local user's public key for root SSH login to a container.

@@ -3,7 +3,7 @@
 set -eo pipefail
 shopt -s nullglob
 
-# This script uses systemctl, machinectl and nsenter from the existing environment
+# This script uses systemctl and machinectl from the existing environment
 
 showHelp() {
     echo "Usage:"
@@ -194,14 +194,6 @@ else
     }
 fi
 
-# Use existing `nixos-container` in PATH by default because on NixOS the container
-# install location differs depending on `system.stateVersion` and is hardcoded in
-# the `nixos-container` binary.
-# See also: function `getInstallDirs`.
-if ! type -P nixos-container > /dev/null; then
-    PATH=$nixosContainer:$PATH
-fi
-
 # Parse and run command
 #------------------------------------------------------------------------------
 
@@ -258,7 +250,6 @@ buildContainers() {
     " let cfg = ($containerCfg)$attrExpr;
       in (import $evalConfig {
          nixosPath = $nixosPath;
-         legacyInstallDirs = $legacyInstallDirs;
          systemConfig = cfg;
       }).config.system.build.etc
     " >/dev/null
@@ -398,27 +389,9 @@ makeTmpDir() {
     fi
 }
 
-configDirectory=
-getInstallDirs() {
-    if [[ ! $configDirectory ]]; then
-        nixosContainer=$(type -p nixos-container)
-        if grep -q '"/etc/nixos-containers"' "$nixosContainer"; then
-            # NixOS ≥22.05
-            configDirectory=/etc/nixos-containers
-            configDirectoryName=nixos-containers
-            otherConfigDirectoryName=containers
-            stateDirectory=/var/lib/nixos-containers
-            legacyInstallDirs=false
-        else
-            # NixOS <22.05
-            configDirectory=/etc/containers
-            configDirectoryName=containers
-            otherConfigDirectoryName=nixos-containers
-            stateDirectory=/var/lib/containers
-            legacyInstallDirs=true
-        fi
-    fi
-}
+configDirectoryName=nixos-containers
+configDirectory=/etc/$configDirectoryName
+stateDirectory=/var/lib/nixos-containers
 
 # This fn is used by commands `create`, `shell`, `destroy`.
 # To simplify the implementation, this fn includes the whole arg parsing for commands
@@ -514,8 +487,6 @@ getContainersFromDefinition() {
     # This env var is read by ./eval-config.nix while building
     export extraContainerSSH=$ssh
     export extraContainerSSHPubKey=${sshKey:+$sshKey.pub}
-
-    getInstallDirs
 
     needToBuildContainers() {
         if [[ $containerExpr ]]; then
@@ -635,8 +606,6 @@ systemctlIgnoreNotLoaded() {
 }
 
 destroyContainers() {
-    getInstallDirs
-
     if [[ ! -e "$configDirectory" ]]; then
         # No containers installed. The containers dir is needed by the code below.
         return
@@ -694,7 +663,6 @@ destroyContainers() {
 
 if [[ $destroy ]]; then
     if  [[ $1 == --all || $1 == -a ]]; then
-        getInstallDirs
         mapfile -t containers < <(getContainers)
     # If the first letter of the first arg is one of ./-
     # or no arg is given and EXTRA_CONTAINER_ETC is defined
@@ -811,21 +779,7 @@ for container in "${allContainers[@]}" ; do
         changedContainers+=("$container")
 
         if [[ ! -e $confFile ]]; then
-            alternativeConfFile=$nixosSystemEtc/$otherConfigDirectoryName/$container.conf
-            if [[ -e $alternativeConfFile ]]; then
-                errEcho
-                errEcho    'Error:'
-                errEcho    'To be compatible with this container host, the container'
-                errEcho -n 'must be built with `legacyInstallDirs = '
-                if [[ $legacyInstallDirs == true ]]; then
-                    errEcho 'true`.'
-                else
-                    errEcho 'false` (default).'
-                fi
-                errEcho
-            else
-                errEcho "Error: $confFile doesn't exist"
-            fi
+            errEcho "Error: $confFile doesn't exist"
             exit 1
         fi
 

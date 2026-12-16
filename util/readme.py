@@ -50,9 +50,7 @@ def main():
     text = args.readme.read_text()
     if args.command.endswith("-usage"):
         section, language = "Usage", ""
-        output = subprocess.check_output(
-            [str(ROOT / "extra-container"), "--help"], text=True
-        )
+        output = subprocess.check_output([str(ROOT / "extra-container"), "--help"], text=True)
         expected, source, update = usage_text(output), "extra-container --help", "update-usage"
     else:
         section, language = "Example", "bash"
@@ -69,8 +67,7 @@ def main():
             )
             parser.exit(
                 1,
-                "".join(diff)
-                + f"Run python3 util/readme.py {update} to sync the README.\n",
+                "".join(diff) + f"Run python3 util/readme.py {update} to sync the README.\n",
             )
         return
     updated = text[:start] + expected + text[end:]

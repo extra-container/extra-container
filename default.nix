@@ -10,7 +10,7 @@
 
 stdenv.mkDerivation {
   pname = "extra-container";
-  version = "1.1.0";
+  version = "1.1.1-pre.1";
 
   src = pkgSrc;
 
@@ -34,7 +34,6 @@ stdenv.mkDerivation {
       s|evalConfig=.*|evalConfig=$share/eval-config.nix|
       s|LOCALE_ARCHIVE=.*|LOCALE_ARCHIVE=${glibcLocales}/lib/locale/locale-archive|
       2i$scriptPath
-      2inixosContainer=${nixos-container}/bin
     " $out/bin/extra-container
   '';
 
